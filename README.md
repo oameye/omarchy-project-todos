@@ -11,7 +11,7 @@ It does not create missing files and does not scan nested directories.
 
 ## Features
 
-- Shows the number of unchecked tasks in the bar.
+- Shows a TODO icon in the bar; the unchecked-task count remains in its tooltip.
 - Groups tasks by project.
 - Collapses projects and remembers those choices in `shell.json`.
 - Scrolls through large task lists.

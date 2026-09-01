@@ -179,8 +179,6 @@ Panel {
     searchField.text = ""
   }
 
-  function barLabelText() { return openCount > 0 ? String(openCount) : "" }
-  readonly property string barLabel: barLabelText()
   readonly property color barColor: openCount > 0
     ? (bar ? bar.barForeground : Color.foreground)
     : (bar ? Qt.darker(bar.barForeground, 1.35) : dim)
@@ -191,7 +189,6 @@ Panel {
       + " in " + projectCount + " project" + (projectCount === 1 ? "" : "s")
   }
 
-  readonly property string plainText: barIcon + (barLabel !== "" ? " " + barLabel : "")
   readonly property real openPanelIndicatorWidth: Math.round(button.implicitWidth)
 
   implicitWidth: button.implicitWidth
@@ -201,7 +198,7 @@ Panel {
     id: button
     anchors.fill: parent
     bar: root.bar
-    text: root.plainText
+    text: root.barIcon
     labelVisible: false
     fixedWidth: root.bar && root.bar.vertical
       ? -1 : contentRow.implicitWidth + button.scaledHorizontalMargin * 2
@@ -218,7 +215,7 @@ Panel {
       id: contentRow
       x: Math.round((parent.width - contentRow.implicitWidth) / 2)
       anchors.verticalCenter: parent.verticalCenter
-      spacing: label.visible ? Style.spacing.labelGap : 0
+      spacing: 0
 
       Text {
         text: root.barIcon
@@ -230,17 +227,6 @@ Panel {
         verticalAlignment: Text.AlignVCenter
       }
 
-      Text {
-        id: label
-        visible: !root.bar || !root.bar.vertical ? root.barLabel !== "" : false
-        text: root.barLabel
-        textFormat: Text.PlainText
-        color: button.foreground
-        font.family: root.fontFamily
-        font.pixelSize: button.fontSize
-        renderType: Text.NativeRendering
-        verticalAlignment: Text.AlignVCenter
-      }
     }
   }
 
