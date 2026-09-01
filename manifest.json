@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "id": "oameye.project-todos",
+  "name": "Project TODOs",
+  "version": "0.1.0",
+  "author": "Orjan Ameye",
+  "license": "MIT",
+  "description": "Track unchecked tasks from project TODO.md files in the Omarchy bar.",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "Panel.qml"
+  },
+  "barWidget": {
+    "displayName": "Project TODOs",
+    "description": "Click: browse and complete project tasks. Middle-click: refresh. Right-click: collapse or expand all projects.",
+    "category": "Productivity",
+    "allowMultiple": false,
+    "defaultSection": "right",
+    "defaults": {
+      "refreshIntervalSec": 30,
+      "collapsedProjects": []
+    },
+    "schema": [
+      {
+        "key": "refreshIntervalSec",
+        "type": "integer",
+        "label": "Refresh interval (seconds)",
+        "description": "How often to rescan ~/Projects for direct project TODO.md files. File contents are also watched live.",
+        "min": 10,
+        "max": 600,
+        "step": 10,
+        "defaultValue": 30
+      }
+    ]
+  }
+}
