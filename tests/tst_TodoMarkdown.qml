@@ -74,6 +74,15 @@ TestCase {
     compare(result.content, "* [ ] finished\n")
   }
 
+  function test_toggle_syncs_operon_fields() {
+    var now = new Date(2026, 11, 20, 9, 5, 7)
+    var open = "- [ ] Do it {{operonId:: abc}} {{status:: Project.Planned}} {{datetimeModified:: 2026-12-01T10:00:00}}\n"
+    var done = TodoMarkdown.toggleTask(open, TodoMarkdown.parse(open)[0], now)
+    compare(done.content, "- [x] Do it {{operonId:: abc}} {{status:: Project.Finished}} {{datetimeModified:: 2026-12-20T09:05:07}} {{dateCompleted:: 2026-12-20}}\n")
+    var back = TodoMarkdown.toggleTask(done.content, TodoMarkdown.parse(done.content)[0], now)
+    compare(back.content, "- [ ] Do it {{operonId:: abc}} {{status:: Project.Planned}} {{datetimeModified:: 2026-12-20T09:05:07}}\n")
+  }
+
   function test_rejects_stale_task_snapshot() {
     var original = "- [ ] original\n"
     var task = TodoMarkdown.parse(original)[0]

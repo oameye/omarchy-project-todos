@@ -126,7 +126,7 @@ function parseFrontmatter(content) {
 
 // Returns a conflict instead of writing when the source line no longer
 // matches the snapshot from which the user selected the task.
-function toggleTask(content, task) {
+function toggleTask(content, task, now) {
   var value = String(content === undefined || content === null ? "" : content)
   if (!task || !isFinite(Number(task.line)) || !isFinite(Number(task.statusIndex))) {
     return { ok: false, reason: "invalid-task" }
@@ -149,9 +149,30 @@ function toggleTask(content, task) {
   }
 
   var replacement = actualState.toLowerCase() === "x" ? " " : "x"
-  var absoluteIndex = record.start + statusIndex
+  var line = record.text.slice(0, statusIndex) + replacement + record.text.slice(statusIndex + 1)
+  line = syncOperonFields(line, replacement === "x", now instanceof Date ? now : new Date())
   return {
     ok: true,
-    content: value.slice(0, absoluteIndex) + replacement + value.slice(absoluteIndex + 1)
+    content: value.slice(0, record.start) + line + value.slice(record.end)
   }
+}
+
+function pad2(n) {
+  return (n < 10 ? "0" : "") + n
+}
+
+// Operon keeps task state in inline {{key:: value}} fields; keep them in step
+// with the checkbox. Lines without an Operon status are left as they are.
+function syncOperonFields(line, done, now) {
+  if (!/\{\{status:: [^}]*\}\}/.test(line)) return line
+  var date = now.getFullYear() + "-" + pad2(now.getMonth() + 1) + "-" + pad2(now.getDate())
+  var stamp = date + "T" + pad2(now.getHours()) + ":" + pad2(now.getMinutes()) + ":" + pad2(now.getSeconds())
+  line = line.replace(/\{\{status:: ([^}.]*\.)?[^}]*\}\}/, function(_, pipeline) {
+    return "{{status:: " + (pipeline || "") + (done ? "Finished" : "Planned") + "}}"
+  })
+  line = line.replace(/ ?\{\{dateCompleted:: [^}]*\}\}/, "")
+  if (/\{\{datetimeModified:: [^}]*\}\}/.test(line))
+    line = line.replace(/\{\{datetimeModified:: [^}]*\}\}/, "{{datetimeModified:: " + stamp + "}}")
+  if (done) line = line.replace(/\s*$/, "") + " {{dateCompleted:: " + date + "}}"
+  return line
 }
