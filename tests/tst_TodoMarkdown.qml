@@ -27,6 +27,23 @@ TestCase {
     compare(tasks[3].text, "second task")
   }
 
+  function test_strips_operon_fields_and_tracks_section() {
+    var tasks = TodoMarkdown.parse([
+      "- [ ] loose",
+      "## Tasks",
+      "",
+      "- [ ] Compute LC equations {{operonId:: 5swwr7y}} {{status:: Project.Planned}} {{priority:: C}}",
+      "## Notes",
+      "- [ ] note checkbox"
+    ].join("\n"))
+
+    compare(tasks.length, 3)
+    compare(tasks[0].section, "")
+    compare(tasks[1].text, "Compute LC equations")
+    compare(tasks[1].section, "Tasks")
+    compare(tasks[2].section, "Notes")
+  }
+
   function test_ignores_tilde_fenced_tasks() {
     var tasks = TodoMarkdown.parse([
       "~~~",
@@ -64,5 +81,35 @@ TestCase {
 
     compare(result.ok, false)
     compare(result.reason, "changed")
+  }
+
+  function test_parses_yaml_frontmatter_scalars() {
+    var content = [
+      "---",
+      "type: project",
+      "status: active",
+      "priority: 1",
+      "next: \"Ship <img src=x> safe text\"",
+      "repos:",
+      "  - PIMC.jl",
+      "---",
+      "",
+      "- [ ] run benchmark"
+    ].join("\n")
+
+    var fm = TodoMarkdown.parseFrontmatter(content)
+    compare(fm.type, "project")
+    compare(fm.status, "active")
+    compare(fm.priority, "1")
+    compare(fm.next, "Ship <img src=x> safe text")
+
+    var tasks = TodoMarkdown.parse(content)
+    compare(tasks.length, 1)
+    compare(tasks[0].text, "run benchmark")
+  }
+
+  function test_frontmatter_returns_empty_when_absent_or_unclosed() {
+    compare(Object.keys(TodoMarkdown.parseFrontmatter("- [ ] plain\n")).length, 0)
+    compare(Object.keys(TodoMarkdown.parseFrontmatter("---\ntype: project\n")).length, 0)
   }
 }

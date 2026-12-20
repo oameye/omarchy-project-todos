@@ -75,7 +75,10 @@ Panel {
       result.push({
         type: "project",
         projectPath: project.path,
+        obsidianFile: project.obsidianFile,
         projectName: project.name,
+        priority: project.priority,
+        isInbox: project.isInbox,
         openCount: project.openCount,
         collapsed: collapsed
       })
@@ -85,6 +88,7 @@ Panel {
           result.push({
             type: "task",
             projectPath: project.path,
+            obsidianFile: project.obsidianFile,
             projectName: project.name,
             file: project.file,
             task: matchingTasks[k]
@@ -177,6 +181,32 @@ Panel {
   function clearSearch() {
     root.query = ""
     searchField.text = ""
+  }
+
+  function openInObsidian(obsidianFile) {
+    var target = String(obsidianFile || "")
+    var uri = target === ""
+      ? "obsidian://open?vault=Brain"
+      : "obsidian://open?vault=Brain&file=" + encodeURIComponent(target)
+    openObsidianProcess.command = ["/usr/bin/xdg-open", uri]
+    openObsidianProcess.running = true
+    root.close()
+  }
+
+  function openSelectionInObsidian() {
+    if (selectedIndex >= 0 && selectedIndex < visibleRows.length) {
+      var row = visibleRows[selectedIndex]
+      if (row && row.obsidianFile) {
+        openInObsidian(row.obsidianFile)
+        return
+      }
+    }
+    openInObsidian("")
+  }
+
+  Process {
+    id: openObsidianProcess
+    running: false
   }
 
   readonly property color barColor: openCount > 0
@@ -284,6 +314,7 @@ Panel {
       onCloseRequested: root.close()
       onTextKey: function(text) {
         if (text === "r" || text === "R") root.refresh(true)
+        else if (text === "o" || text === "O") root.openSelectionInObsidian()
       }
 
       ColumnLayout {
@@ -293,8 +324,8 @@ Panel {
 
         PanelHero {
           Layout.fillWidth: true
-          title: "Project TODOs"
-          meta: store.scanning ? "Scanning ~/Projects" : (openCount + " open across " + projectCount + " projects")
+          title: "Brain TODOs"
+          meta: store.scanning ? "Scanning ~/Documents/Brain" : (openCount + " open across " + projectCount + " active projects")
           foreground: root.foreground
           fontFamily: root.fontFamily
           iconComponent: Component {
@@ -328,8 +359,19 @@ Panel {
           }
 
           PanelActionButton {
+            iconText: String.fromCodePoint(0xf08e)
+            tooltipText: "Open Brain in Obsidian"
+            foreground: root.dim
+            hoverColor: root.foreground
+            fontFamily: root.fontFamily
+            fontSize: Style.font.caption
+            size: Style.space(24)
+            onClicked: root.openInObsidian("")
+          }
+
+          PanelActionButton {
             iconText: String.fromCodePoint(0xf021)
-            tooltipText: "Refresh TODO files"
+            tooltipText: "Refresh Brain tasks"
             foreground: root.dim
             hoverColor: root.foreground
             fontFamily: root.fontFamily
@@ -485,6 +527,17 @@ Panel {
                   }
 
                   Text {
+                    visible: !!rowDelegate.rowData && !rowDelegate.rowData.isInbox
+                      && rowDelegate.rowData.priority >= 1 && rowDelegate.rowData.priority <= 3
+                    text: rowDelegate.rowData ? "ABC".charAt(rowDelegate.rowData.priority - 1) : ""
+                    textFormat: Text.PlainText
+                    color: rowDelegate.rowData && rowDelegate.rowData.priority === 1 ? root.accent : root.dim
+                    font.family: root.fontFamily
+                    font.pixelSize: Style.font.caption
+                    font.bold: rowDelegate.rowData && rowDelegate.rowData.priority === 1
+                  }
+
+                  Text {
                     text: rowDelegate.rowData ? rowDelegate.rowData.openCount + " open" : ""
                     textFormat: Text.PlainText
                     color: root.dim
@@ -495,11 +548,17 @@ Panel {
 
                 MouseArea {
                   anchors.fill: parent
+                  acceptedButtons: Qt.LeftButton | Qt.RightButton
                   hoverEnabled: true
                   cursorShape: Qt.PointingHandCursor
                   onEntered: root.selectedIndex = rowDelegate.index
-                  onClicked: if (rowDelegate.rowData)
-                    root.toggleProject(rowDelegate.rowData.projectPath)
+                  onClicked: function(mouse) {
+                    if (!rowDelegate.rowData) return
+                    if (mouse.button === Qt.RightButton)
+                      root.openInObsidian(rowDelegate.rowData.obsidianFile)
+                    else
+                      root.toggleProject(rowDelegate.rowData.projectPath)
+                  }
                 }
               }
 
@@ -565,7 +624,7 @@ Panel {
             Text {
               anchors.horizontalCenter: parent.horizontalCenter
               text: root.query.trim() !== "" ? "No matching tasks"
-                : (store.filePaths.length === 0 ? "No TODO.md files found" : "All caught up")
+                : (store.filePaths.length === 0 ? "No Brain project notes found" : "All caught up")
               textFormat: Text.PlainText
               color: root.dim
               font.family: root.fontFamily
@@ -575,7 +634,7 @@ Panel {
             Text {
               anchors.horizontalCenter: parent.horizontalCenter
               visible: root.query.trim() === "" && store.filePaths.length === 0
-              text: "Add TODO.md inside a project folder"
+              text: "Add active project notes in ~/Documents/Brain/Projects"
               textFormat: Text.PlainText
               color: root.dim
               font.family: root.fontFamily
@@ -586,7 +645,7 @@ Panel {
 
         Text {
           Layout.fillWidth: true
-          text: "Click a task to complete it | j/k or arrows navigate | r refreshes | Esc closes"
+          text: "Click completes | o or right-click opens Obsidian | r refreshes | Esc closes"
           textFormat: Text.PlainText
           color: Qt.darker(root.foreground, 1.65)
           font.family: root.fontFamily

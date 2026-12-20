@@ -5,7 +5,7 @@
   "version": "0.1.0",
   "author": "Orjan Ameye",
   "license": "MIT",
-  "description": "Track unchecked tasks from project TODO.md files in the Omarchy bar.",
+  "description": "Track unchecked tasks from active Brain vault projects and Inbox in the Omarchy bar.",
   "kinds": [
     "bar-widget"
   ],
@@ -27,7 +27,7 @@
         "key": "refreshIntervalSec",
         "type": "integer",
         "label": "Refresh interval (seconds)",
-        "description": "How often to rescan ~/Projects for direct project TODO.md files. File contents are also watched live.",
+        "description": "How often to rescan ~/Documents/Brain for active project notes and Inbox.md. File contents are also watched live.",
         "min": 10,
         "max": 600,
         "step": 10,

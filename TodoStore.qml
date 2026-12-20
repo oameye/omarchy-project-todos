@@ -4,14 +4,14 @@ import Quickshell
 import Quickshell.Io
 
 // Discovery and file lifetimes live here so Panel.qml can remain a view over a
-// stable, small model. The scanner is deliberately fixed to direct project
-// children and never accepts a path from the shell configuration.
+// stable, small model. The scanner is fixed to ~/Documents/Brain (Inbox.md and
+// active project notes under Projects/).
 Item {
   id: root
   visible: false
 
   readonly property string home: Quickshell.env("HOME") || ""
-  readonly property string projectsDir: home === "" ? "" : home + "/Projects"
+  readonly property string vaultDir: home === "" ? "" : home + "/Documents/Brain"
   property int refreshIntervalSec: 30
 
   property var filePaths: []
@@ -30,8 +30,8 @@ Item {
   signal storeUpdated()
 
   function refresh(force) {
-    if (root.projectsDir === "") {
-      root.errorText = "HOME is not available; cannot scan Projects"
+    if (root.vaultDir === "") {
+      root.errorText = "HOME is not available; cannot scan Brain vault"
       root.storeUpdated()
       return
     }
@@ -52,9 +52,19 @@ Item {
     root.scanStderr = ""
     root.scanExitCode = 0
     scanProcess.command = [
-      "/usr/bin/find", root.projectsDir,
-      "-mindepth", "2", "-maxdepth", "2",
-      "-type", "f", "-name", "TODO.md", "-print0"
+      "/usr/bin/find", root.vaultDir,
+      "-mindepth", "1", "-maxdepth", "4",
+      "(",
+        "-name", ".obsidian", "-o",
+        "-name", ".trash", "-o",
+        "-name", ".pandoc", "-o",
+        "-name", "Archive", "-o",
+        "-name", "Attachments", "-o",
+        "-name", "Knowledge", "-o",
+        "-name", "Reading notes", "-o",
+        "-name", "Templates",
+      ")", "-prune", "-o",
+      "-type", "f", "-name", "*.md", "-print0"
     ]
     scanProcess.running = true
   }
@@ -66,9 +76,9 @@ Item {
 
     if (root.scanExitCode !== 0) {
       var detail = root.scanStderr.replace(/\s+/g, " ").trim()
-      root.errorText = detail === "" ? "Could not scan ~/Projects" : detail
+      root.errorText = detail === "" ? "Could not scan ~/Documents/Brain" : detail
     } else if (root.scanOutput.length > 1024 * 1024) {
-      root.errorText = "Project scan returned too much data"
+      root.errorText = "Brain scan returned too much data"
     } else {
       root.errorText = ""
       root.applyListing(root.scanOutput)
@@ -78,13 +88,26 @@ Item {
     if (root.scanQueued) Qt.callLater(function() { root.refresh(false) })
   }
 
+  function relativePathFor(path) {
+    var value = String(path || "")
+    var prefix = root.vaultDir + "/"
+    if (value.indexOf(prefix) !== 0) return ""
+    return value.substring(prefix.length)
+  }
+
   function safeTodoPath(path) {
     var value = String(path || "")
-    var prefix = root.projectsDir + "/"
-    if (value.indexOf(prefix) !== 0 || value.indexOf("\0") !== -1) return false
-    var relative = value.substring(prefix.length).split("/")
-    return relative.length === 2 && relative[0] !== ""
-      && relative[0] !== "." && relative[0] !== ".." && relative[1] === "TODO.md"
+    if (value.indexOf("\0") !== -1) return false
+    var rel = root.relativePathFor(value)
+    if (rel === "" || rel.slice(-3) !== ".md") return false
+    if (rel === "Inbox.md") return true
+    if (rel.indexOf("Projects/") !== 0) return false
+    var segments = rel.split("/")
+    if (segments.length < 2 || segments.length > 3) return false
+    for (var i = 0; i < segments.length; i++) {
+      if (segments[i] === "" || segments[i] === "." || segments[i] === "..") return false
+    }
+    return true
   }
 
   function applyListing(output) {
@@ -99,10 +122,16 @@ Item {
   }
 
   function projectNameFor(path) {
-    var prefix = root.projectsDir + "/"
-    var relative = String(path || "").indexOf(prefix) === 0
-      ? String(path).substring(prefix.length) : String(path || "")
-    return relative.split("/")[0]
+    var rel = root.relativePathFor(path)
+    if (rel === "Inbox.md") return "Inbox"
+    var parts = rel.split("/")
+    var filename = parts[parts.length - 1] || rel
+    return filename.slice(-3) === ".md" ? filename.slice(0, -3) : filename
+  }
+
+  function obsidianFileFor(path) {
+    var rel = root.relativePathFor(path)
+    return rel.slice(-3) === ".md" ? rel.slice(0, -3) : rel
   }
 
   function rebuildProjects() {
@@ -115,19 +144,38 @@ Item {
       if (!file) continue
       if (file.errorText !== "") errors.push(file.errorText)
 
+      var fm = file.frontmatter && typeof file.frontmatter === "object" ? file.frontmatter : {}
+      var isInbox = file.isInbox === true
+      if (!isInbox) {
+        if (String(fm.type || "").toLowerCase() !== "project") continue
+        // Operon project statuses are "<Pipeline>.<Status>"; plain "active" is the pre-Operon value.
+        var status = String(fm.status || "active").toLowerCase()
+        if (status !== "active" && status !== "project.inprogress") continue
+      }
+
       var openTasks = []
       var allTasks = Array.isArray(file.tasks) ? file.tasks : []
       for (var j = 0; j < allTasks.length; j++) {
+        var section = String(allTasks[j].section || "").toLowerCase()
+        // Project notes keep tasks under "## Tasks"; the Inbox's "## Recurring" holds Operon's weekly review.
+        if (isInbox ? section === "recurring" : section !== "tasks") continue
         if (!allTasks[j].checked) openTasks.push(allTasks[j])
       }
       totalOpen += openTasks.length
 
-      // Completed-only files disappear from the panel, while their FileView
-      // stays alive so a newly added task can reappear without a rescan.
       if (openTasks.length > 0 || file.errorText !== "") {
+        // Operon priorities are letters (A highest); older notes used 1-3.
+        var prioRaw = String(fm.priority || "").trim().toUpperCase()
+        var letterPrio = "ABC".indexOf(prioRaw) + 1
+        var parsedPrio = isInbox ? 0 : (letterPrio > 0 ? letterPrio : parseInt(prioRaw, 10))
+        var priority = isFinite(parsedPrio) ? parsedPrio : 9
         next.push({
           path: file.filePath,
+          obsidianFile: root.obsidianFileFor(file.filePath),
           name: file.projectName,
+          priority: priority,
+          isInbox: isInbox,
+          nextStep: openTasks.length > 0 ? String(openTasks[0].text || "") : "",
           file: file,
           tasks: openTasks,
           openCount: openTasks.length,
@@ -137,7 +185,10 @@ Item {
       }
     }
 
-    next.sort(function(a, b) { return a.name.localeCompare(b.name) })
+    next.sort(function(a, b) {
+      if (a.priority !== b.priority) return a.priority - b.priority
+      return a.name.localeCompare(b.name)
+    })
     root.projects = next
     root.openCount = totalOpen
     root.errorText = errors.length === 0 ? "" : errors.join("\n")
@@ -159,9 +210,6 @@ Item {
       root.maybeFinishScan()
     }
 
-    // A missing executable can drop running without emitting exited in
-    // Quickshell. The short fallback only starts after the process stopped, so
-    // a normal scan still gets its real exit code first.
     onRunningChanged: if (!running && root.scanning) scanFallback.restart()
 
     stdout: StdioCollector {
@@ -207,7 +255,9 @@ Item {
     delegate: TodoFile {
       required property string modelData
       filePath: modelData
+      relativePath: root.relativePathFor(modelData)
       projectName: root.projectNameFor(modelData)
+      isInbox: relativePath === "Inbox.md"
       onContentUpdated: root.rebuildProjects()
     }
 

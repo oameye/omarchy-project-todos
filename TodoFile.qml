@@ -2,15 +2,19 @@ import QtQuick
 import Quickshell.Io
 import "model/TodoMarkdown.js" as TodoMarkdown
 
-// One TODO.md file. FileView owns the disk round-trip; this object only
-// exposes parsed tasks and refuses to overwrite a line changed since parsing.
+// One Brain Markdown file (Projects/*.md or Inbox.md). FileView owns the disk
+// round-trip; this object exposes frontmatter + parsed tasks and refuses to
+// overwrite a line changed since parsing.
 Item {
   id: root
   visible: false
 
   property string filePath: ""
+  property string relativePath: ""
   property string projectName: ""
+  property bool isInbox: false
   property string content: ""
+  property var frontmatter: ({})
   property var tasks: []
   property string errorText: ""
   property bool loading: true
@@ -25,12 +29,14 @@ Item {
     var next = String(value === undefined || value === null ? "" : value)
     if (next.length > 4 * 1024 * 1024) {
       root.loading = false
+      root.frontmatter = {}
       root.tasks = []
-      root.errorText = "TODO.md is larger than 4 MiB: " + root.projectName
+      root.errorText = "Note is larger than 4 MiB: " + root.projectName
       root.contentUpdated()
       return
     }
     root.content = next
+    root.frontmatter = TodoMarkdown.parseFrontmatter(root.content)
     root.tasks = TodoMarkdown.parse(root.content)
     root.loading = false
     root.errorText = ""
@@ -39,8 +45,9 @@ Item {
 
   function loadFailed() {
     root.loading = false
+    root.frontmatter = {}
     root.tasks = []
-    root.errorText = "Could not read " + root.projectName + "/TODO.md"
+    root.errorText = "Could not read " + (root.relativePath || root.projectName)
     root.contentUpdated()
   }
 
@@ -48,7 +55,7 @@ Item {
     if (root.saving) return false
     var result = TodoMarkdown.toggleTask(root.content, task)
     if (!result.ok) {
-      root.errorText = "TODO.md changed externally; reloading " + root.projectName
+      root.errorText = "Note changed externally; reloading " + root.projectName
       fileView.reload()
       root.contentUpdated()
       return false
@@ -77,7 +84,7 @@ Item {
   function saveFailed() {
     root.pendingContent = ""
     root.saving = false
-    root.errorText = "Could not save " + root.projectName + "/TODO.md"
+    root.errorText = "Could not save " + (root.relativePath || root.projectName)
     root.contentUpdated()
     Qt.callLater(function() { fileView.reload() })
   }

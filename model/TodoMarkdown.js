@@ -45,6 +45,7 @@ function parse(content) {
   var records = lineRecords(content)
   var tasks = []
   var fence = null
+  var section = ""
 
   for (var i = 0; i < records.length; i++) {
     var record = records[i]
@@ -61,6 +62,12 @@ function parse(content) {
     }
     if (fence) continue
 
+    var heading = record.text.match(/^##\s+(.*?)\s*$/)
+    if (heading) {
+      section = heading[1]
+      continue
+    }
+
     // The whitespace after the closing bracket is part of the Markdown list
     // grammar. This intentionally ignores prose such as "[ ] not a task".
     var match = record.text.match(/^(\s*)([-*+])(\s+)\[([ xX])\](.*)$/)
@@ -72,13 +79,49 @@ function parse(content) {
       rawLine: record.text,
       statusIndex: match[1].length + match[2].length + match[3].length + 1,
       checked: match[4].toLowerCase() === "x",
-      text: match[5].replace(/^\s+/, "").replace(/\s+$/, ""),
+      // Operon stores task metadata inline as {{key:: value}}; show only the description.
+      text: match[5].replace(/\{\{[^{}]*\}\}/g, "").replace(/\s+/g, " ").replace(/^\s+/, "").replace(/\s+$/, ""),
+      section: section,
       depth: indentationDepth(match[1]),
       marker: match[2]
     })
   }
 
   return tasks
+}
+
+// Extract flat scalar YAML frontmatter keys (type, status, priority, next, area)
+// so Brain project notes can be filtered and ordered without an external YAML parser.
+function parseFrontmatter(content) {
+  var records = lineRecords(content)
+  var meta = {}
+  if (records.length < 3 || records[0].text.trim() !== "---") return meta
+
+  var endLine = -1
+  for (var i = 1; i < records.length; i++) {
+    var trimmed = records[i].text.trim()
+    if (trimmed === "---" || trimmed === "...") {
+      endLine = i
+      break
+    }
+  }
+  if (endLine === -1) return meta
+
+  for (var j = 1; j < endLine; j++) {
+    var line = records[j].text
+    if (/^\s/.test(line) || line.trim() === "" || line.trim().charAt(0) === "#") continue
+    var colon = line.indexOf(":")
+    if (colon <= 0) continue
+    var key = line.slice(0, colon).trim()
+    var raw = line.slice(colon + 1).trim()
+    if (raw === "" || raw === "[]") continue
+    if ((raw.charAt(0) === "\"" && raw.charAt(raw.length - 1) === "\"")
+        || (raw.charAt(0) === "'" && raw.charAt(raw.length - 1) === "'")) {
+      raw = raw.slice(1, -1).replace(/\\"/g, "\"")
+    }
+    meta[key] = raw
+  }
+  return meta
 }
 
 // Returns a conflict instead of writing when the source line no longer

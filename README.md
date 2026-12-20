@@ -1,13 +1,21 @@
 # Project TODOs for Omarchy
 
 Project TODOs is a native Omarchy bar widget that reads unchecked Markdown
-tasks from direct project TODO files:
+tasks from an Obsidian vault at `~/Documents/Brain`:
 
 ```text
-~/Projects/<project>/TODO.md
+~/Documents/Brain/Inbox.md
+~/Documents/Brain/Projects/<project>/<project>.md
 ```
 
-It does not create missing files and does not scan nested directories.
+A project note is shown when its frontmatter has `type: project` and an active
+status (`status: Project.InProgress` from Operon, or `status: active`). Only
+tasks under its `## Tasks` heading are listed; Operon's inline
+`{{key:: value}}` fields are hidden. Projects are ordered by `priority`
+(`A`/`B`/`C`, or `1`-`3`). Inbox tasks are listed except those under
+`## Recurring`.
+
+It does not create missing files.
 
 ## Features
 
@@ -16,18 +24,17 @@ It does not create missing files and does not scan nested directories.
 - Collapses projects and remembers those choices in `shell.json`.
 - Scrolls through large task lists.
 - Searches project and task names.
-- Clicking a task changes only its checkbox character in `TODO.md`.
+- Clicking a task changes only its checkbox character in its note.
 - Uses atomic writes and reloads external file changes.
 - Completed tasks disappear from the widget after they are checked.
 
 Checked tasks are intentionally not shown by the widget. Unchecking one again
-requires editing `TODO.md` directly.
+requires editing the note directly.
 
 ## Requirements
 
 - Omarchy with the Quickshell shell.
-- Project folders under `~/Projects`.
-- A `TODO.md` file directly inside any project folder.
+- An Obsidian vault at `~/Documents/Brain` with project notes as described above.
 
 ## Install
 
