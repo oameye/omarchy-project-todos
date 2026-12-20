@@ -2,7 +2,7 @@ import QtQuick
 import Quickshell.Io
 import "model/TodoMarkdown.js" as TodoMarkdown
 
-// One Brain Markdown file (Projects/*.md or Inbox.md). FileView owns the disk
+// One Brain Markdown file (Projects/<Name>/<Name>.md or Inbox.md). FileView owns the disk
 // round-trip; this object exposes frontmatter + parsed tasks and refuses to
 // overwrite a line changed since parsing.
 Item {

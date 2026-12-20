@@ -5,7 +5,7 @@ import Quickshell.Io
 
 // Discovery and file lifetimes live here so Panel.qml can remain a view over a
 // stable, small model. The scanner is fixed to ~/Documents/Brain (Inbox.md and
-// active project notes under Projects/).
+// unfinished project notes under Projects/).
 Item {
   id: root
   visible: false
@@ -150,7 +150,7 @@ Item {
         if (String(fm.type || "").toLowerCase() !== "project") continue
         // Operon project statuses are "<Pipeline>.<Status>"; plain "active" is the pre-Operon value.
         var status = String(fm.status || "active").toLowerCase()
-        if (status !== "active" && status !== "project.inprogress") continue
+        if (/\.(finished|dropped|cancelled|done)$/.test(status)) continue
       }
 
       var openTasks = []
@@ -164,9 +164,9 @@ Item {
       totalOpen += openTasks.length
 
       if (openTasks.length > 0 || file.errorText !== "") {
-        // Operon priorities are letters (A highest); older notes used 1-3.
+        // Operon priorities are letters S, A..F (S highest); older notes used 1-3.
         var prioRaw = String(fm.priority || "").trim().toUpperCase()
-        var letterPrio = "ABC".indexOf(prioRaw) + 1
+        var letterPrio = prioRaw.length === 1 ? "SABCDEF".indexOf(prioRaw) + 1 : 0
         var parsedPrio = isInbox ? 0 : (letterPrio > 0 ? letterPrio : parseInt(prioRaw, 10))
         var priority = isFinite(parsedPrio) ? parsedPrio : 9
         next.push({

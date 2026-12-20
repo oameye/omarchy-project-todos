@@ -528,13 +528,13 @@ Panel {
 
                   Text {
                     visible: !!rowDelegate.rowData && !rowDelegate.rowData.isInbox
-                      && rowDelegate.rowData.priority >= 1 && rowDelegate.rowData.priority <= 3
-                    text: rowDelegate.rowData ? "ABC".charAt(rowDelegate.rowData.priority - 1) : ""
+                      && rowDelegate.rowData.priority >= 1 && rowDelegate.rowData.priority <= 7
+                    text: rowDelegate.rowData ? "SABCDEF".charAt(rowDelegate.rowData.priority - 1) : ""
                     textFormat: Text.PlainText
-                    color: rowDelegate.rowData && rowDelegate.rowData.priority === 1 ? root.accent : root.dim
+                    color: rowDelegate.rowData && rowDelegate.rowData.priority <= 2 ? root.accent : root.dim
                     font.family: root.fontFamily
                     font.pixelSize: Style.font.caption
-                    font.bold: rowDelegate.rowData && rowDelegate.rowData.priority === 1
+                    font.bold: rowDelegate.rowData && rowDelegate.rowData.priority <= 2
                   }
 
                   Text {
